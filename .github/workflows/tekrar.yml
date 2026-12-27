@@ -1,0 +1,30 @@
+name: Otomatik tekrar
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/tekrar.yml"]
+permissions:
+  actions: write
+concurrency: tekrar
+jobs:
+  tekrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          R: repos/${{ github.repository }}/actions
+          RUN: "52157222015"
+        run: |
+          is() { gh api "$R/runs/$RUN/jobs" --jq '.jobs[]|select(.name|startswith("iPhone"))|"\(.id) \(.status) \(.conclusion) \(.runner_id // 0)"'; }
+          for n in $(seq 1 60); do
+            read -r id durum sonuc mac <<< "$(is || echo '0 bilinmiyor - 0')"
+            echo "$(date -u +%H:%M) $durum $sonuc mac=$mac"
+            if [ "$durum" = completed ]; then
+              [ "$sonuc" = success ] && echo "IPA hazir" && exit 0
+              [ "$mac" != 0 ] && echo "Gercek derleme hatasi" && exit 1
+              gh api -X POST "$R/jobs/$id/rerun" || echo "baslatilamadi"
+            fi
+            sleep 330
+          done
+          exit 1

@@ -1,0 +1,58 @@
+name: iPhone Intel
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/iphone-intel.yml"]
+permissions:
+  contents: read
+jobs:
+  d1:
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    steps: &s
+      - uses: actions/checkout@v4
+      - run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+          git clone -q --depth 1 -b 3.47.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry openTO66-imzasiz.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openTO66-imzasiz-ipa
+          path: openTO66-imzasiz.ipa
+  d2:
+    needs: d1
+    if: always() && needs.d1.result == 'cancelled'
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps: *s
+  d3:
+    needs: d2
+    if: always() && needs.d2.result == 'cancelled'
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    steps: *s
+  d4:
+    needs: d3
+    if: always() && needs.d3.result == 'cancelled'
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps: *s
+  d5:
+    needs: d4
+    if: always() && needs.d4.result == 'cancelled'
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    steps: *s
+  d6:
+    needs: d5
+    if: always() && needs.d5.result == 'cancelled'
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps: *s
